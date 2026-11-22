@@ -5,12 +5,14 @@
  * customer would see and what gets saved.
  */
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Theme app extensions may only contain assets/blocks/snippets/locales,
 // so this test lives outside the extension folder.
-const assets = resolve(__dirname, "../extensions/capify-date-picker/assets");
+const here = dirname(fileURLToPath(import.meta.url));
+const assets = resolve(here, "../extensions/capify-date-picker/assets");
 const engineCode = readFileSync(resolve(assets, "capify-engine.js"), "utf8");
 const pickerCode = readFileSync(resolve(assets, "capify-date-picker.js"), "utf8");
 
@@ -61,7 +63,6 @@ function setup({ cartItems, attributes = {}, usage = {} }) {
     return { ok: true, json: async () => cart };
   });
   window.fetch = fetchMock;
-  globalThis.fetch = fetchMock;
 
   // Run the two storefront scripts exactly like the browser would.
   new Function(engineCode + ";window.CapifyEngine = CapifyEngine;")();
