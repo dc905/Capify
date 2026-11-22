@@ -1,0 +1,4 @@
+{
+  "name": "Capify capacity limits",
+  "description": "Blocks checkout when a cart goes over the shop's daily production capacity."
+}

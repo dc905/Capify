@@ -1,0 +1,20 @@
+# Capify checkout validation (Shopify Function)
+# Runs inside Shopify's checkout on every cart. It reads the capacity state
+# the app saved on this validation's metafield and blocks carts that would go
+# over capacity, are missing a pickup date, or pick a closed/too-soon date.
+api_version = "2026-10"
+
+[[extensions]]
+name = "t:name"
+handle = "capify-checkout-validation"
+type = "function"
+description = "t:description"
+
+  [[extensions.targeting]]
+  target = "cart.validations.generate.run"
+  input_query = "src/cart_validations_generate_run.graphql"
+  export = "cart-validations-generate-run"
+
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"

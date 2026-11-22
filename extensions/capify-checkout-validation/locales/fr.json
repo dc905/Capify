@@ -1,0 +1,4 @@
+{
+  "name": "Limites de capacité Capify",
+  "description": "Bloque le paiement lorsqu'un panier dépasse la capacité de production quotidienne de la boutique."
+}

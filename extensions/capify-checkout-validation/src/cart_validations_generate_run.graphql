@@ -1,0 +1,45 @@
+# The ONLY data the function receives is what this query asks for.
+# Keep it small: Functions have strict input-size and run-time limits.
+query CartValidationsGenerateRunInput {
+  # Where the buyer is: CART_INTERACTION, CHECKOUT_INTERACTION, CHECKOUT_COMPLETION.
+  buyerJourney {
+    step
+  }
+  cart {
+    # The date chosen in the storefront date picker (saved as a cart attribute).
+    # Must match DEFAULT_ATTRIBUTE_KEY in app/capacity/engine.ts.
+    pickupDate: attribute(key: "Pickup date") {
+      value
+    }
+    lines {
+      quantity
+      merchandise {
+        __typename
+        ... on ProductVariant {
+          id
+          product {
+            id
+          }
+        }
+      }
+    }
+  }
+  # Used to answer in French or English.
+  localization {
+    language {
+      isoCode
+    }
+  }
+  # Today's date in the SHOP's timezone (not the customer's).
+  shop {
+    localTime {
+      date
+    }
+  }
+  # The capacity state the app saved on this validation (rules + units sold).
+  validation {
+    state: metafield(namespace: "$app:capify", key: "state") {
+      jsonValue
+    }
+  }
+}
