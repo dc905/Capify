@@ -1,0 +1,76 @@
+{%- comment -%}
+  Capify "Pickup date" block.
+  Reads the capacity state the Capify app publishes on its app-installation
+  metafield (capify.state), then lets the customer pick a date that fits
+  their cart. The chosen date is saved as the cart attribute "Pickup date",
+  which the checkout Function checks again before payment.
+{%- endcomment -%}
+{%- assign capify_state = app.metafields.capify.state.value -%}
+
+{%- if capify_state -%}
+  <div
+    class="capify-picker"
+    data-capify-picker
+    data-lang="{{ request.locale.iso_code }}"
+    data-days="{{ block.settings.days_shown }}"
+    {% if product and block.settings.include_product %}data-product-id="{{ product.id }}"{% endif %}
+    data-t-loading="{{ 'picker.loading' | t | escape }}"
+    data-t-selected="{{ 'picker.selected' | t: date: '__DATE__' | escape }}"
+    data-t-saved="{{ 'picker.saved' | t | escape }}"
+    data-t-save-error="{{ 'picker.save_error' | t | escape }}"
+    data-t-left="{{ 'picker.left' | t: count: '__COUNT__' | escape }}"
+    data-t-full="{{ 'picker.full' | t | escape }}"
+    data-t-closed="{{ 'picker.closed' | t | escape }}"
+    data-t-unavailable="{{ 'picker.unavailable' | t | escape }}"
+    data-t-none="{{ 'picker.none_available' | t | escape }}"
+    data-t-stale="{{ 'picker.stale' | t | escape }}"
+    data-t-required="{{ 'picker.required' | t | escape }}"
+    style="--capify-accent: {{ block.settings.accent }};"
+    hidden
+  >
+    <script type="application/json" data-capify-state>{{ capify_state | json }}</script>
+    <p class="capify-picker__heading">
+      {%- if block.settings.heading != blank -%}{{ block.settings.heading }}{%- else -%}{{ 'picker.heading' | t }}{%- endif -%}
+    </p>
+    <p class="capify-picker__status" data-capify-status aria-live="polite">{{ 'picker.loading' | t }}</p>
+    <div class="capify-picker__grid" data-capify-grid role="listbox" aria-label="{{ 'picker.heading' | t | escape }}"></div>
+  </div>
+  <script src="{{ 'capify-engine.js' | asset_url }}" defer></script>
+  <script src="{{ 'capify-date-picker.js' | asset_url }}" defer></script>
+  {{ 'capify-date-picker.css' | asset_url | stylesheet_tag }}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Pickup date (Capify)",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading (leave blank for the default, translated automatically)"
+    },
+    {
+      "type": "range",
+      "id": "days_shown",
+      "label": "Days shown",
+      "min": 7,
+      "max": 42,
+      "step": 7,
+      "default": 14
+    },
+    {
+      "type": "checkbox",
+      "id": "include_product",
+      "label": "On product pages, include the product being viewed",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "accent",
+      "label": "Accent colour",
+      "default": "#1a1a1a"
+    }
+  ]
+}
+{% endschema %}

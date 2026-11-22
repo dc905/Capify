@@ -1,0 +1,16 @@
+.capify-picker { margin: 1rem 0; font: inherit; }
+.capify-picker__heading { font-weight: 600; margin: 0 0 .25rem; }
+.capify-picker__status { margin: 0 0 .75rem; font-size: .9em; opacity: .85; }
+.capify-picker__status--error { color: #b42318; opacity: 1; }
+.capify-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }
+.capify-day {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem;
+  padding: .55rem .65rem; border: 1px solid rgba(0,0,0,.2); border-radius: .5rem;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.capify-day:hover:not(:disabled) { border-color: var(--capify-accent); }
+.capify-day:focus-visible { outline: 2px solid var(--capify-accent); outline-offset: 2px; }
+.capify-day[aria-selected="true"] { border-color: var(--capify-accent); box-shadow: inset 0 0 0 1px var(--capify-accent); }
+.capify-day:disabled { cursor: not-allowed; opacity: .45; }
+.capify-day__date { font-weight: 600; font-size: .9em; }
+.capify-day__info { font-size: .8em; }

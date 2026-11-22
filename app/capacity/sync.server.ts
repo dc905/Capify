@@ -66,6 +66,7 @@ export async function buildState(shop: string): Promise<CapacityState> {
     rules: rules.map(toEngineRule),
     usage: buildUsage(allocations, today),
     attributeKey: DEFAULT_ATTRIBUTE_KEY,
+    timezone: settings.timezone,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -147,8 +148,7 @@ export async function protectionStatus(admin: Admin, shop: string): Promise<Prot
 }
 
 /**
- * Turns on checkout protection: finds Capify's validation Function and
- * creates a validation for it (the equivalent of the merchant enabling it in
+ * Turns on checkout protection: creates a validation for Capify's Function (the equivalent of the merchant enabling it in
  * Settings > Checkout > Checkout rules), then publishes the state to it.
  */
 export async function activateProtection(admin: Admin, shop: string) {
@@ -171,23 +171,6 @@ export async function activateProtection(admin: Admin, shop: string) {
     const errors = data.validationUpdate?.userErrors ?? [];
     if (errors.length) throw new Error(errors.map((e) => e.message).join(", "));
   } else {
-    const fns = await gql<{ shopifyFunctions: { nodes: Array<{ id: string; title: string }> } }>(
-      admin,
-      `#graphql
-      query CapifyFunctions {
-        shopifyFunctions(first: 25, apiType: "cart_checkout_validation") {
-          nodes { id title }
-        }
-      }`,
-    );
-    const fn =
-      fns.shopifyFunctions.nodes.find((f) => /capify/i.test(f.title)) ??
-      fns.shopifyFunctions.nodes[0];
-    if (!fn) {
-      throw new Error(
-        "Capify's checkout Function isn't deployed yet. Run `shopify app deploy` (or `shopify app dev`) and try again.",
-      );
-    }
     const data = await gql<{
       validationCreate: { validation: { id: string } | null; userErrors: UserError[] } | null;
     }>(
@@ -199,12 +182,24 @@ export async function activateProtection(admin: Admin, shop: string) {
           userErrors { field message }
         }
       }`,
-      { validation: { functionId: fn.id, enable: true, blockOnFailure: false } },
+      {
+        validation: {
+          // The handle from extensions/capify-checkout-validation/shopify.extension.toml
+          functionHandle: "capify-checkout-validation",
+          title: "Capify capacity limits",
+          enable: true,
+          // If our Function ever crashes, let checkout continue (fail open).
+          blockOnFailure: false,
+        },
+      },
     );
     const errors = data.validationCreate?.userErrors ?? [];
     const validationId = data.validationCreate?.validation?.id;
     if (errors.length || !validationId) {
-      throw new Error(errors.map((e) => e.message).join(", ") || "Could not create the validation.");
+      throw new Error(
+        errors.map((e) => e.message).join(", ") ||
+          "Could not create the validation. Make sure the app is deployed (`shopify app deploy`) or running (`shopify app dev`).",
+      );
     }
     await saveSettings(shop, { validationId });
   }

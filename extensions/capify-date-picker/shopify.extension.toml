@@ -1,0 +1,5 @@
+# Capify storefront date picker (theme app extension).
+# Merchants add the "Pickup date" block to their cart page (or product page)
+# in the theme editor. No theme code changes needed.
+name = "Capify date picker"
+type = "theme"

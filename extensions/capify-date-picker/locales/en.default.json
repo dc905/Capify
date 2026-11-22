@@ -1,0 +1,16 @@
+{
+  "picker": {
+    "heading": "Choose your pickup date",
+    "loading": "Loading available dates…",
+    "selected": "Pickup date: {{ date }}",
+    "saved": "Pickup date saved.",
+    "save_error": "Couldn't save the date. Please try again.",
+    "left": "{{ count }} left",
+    "full": "Full",
+    "closed": "Closed",
+    "unavailable": "—",
+    "none_available": "No pickup dates are available right now. Please contact us.",
+    "stale": "Your chosen date no longer fits your cart. Please choose another date.",
+    "required": "A pickup date is required for some items in your cart."
+  }
+}

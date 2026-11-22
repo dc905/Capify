@@ -1,0 +1,16 @@
+{
+  "picker": {
+    "heading": "Choisissez votre date de cueillette",
+    "loading": "Chargement des dates disponibles…",
+    "selected": "Date de cueillette : {{ date }}",
+    "saved": "Date de cueillette enregistrée.",
+    "save_error": "Impossible d'enregistrer la date. Veuillez réessayer.",
+    "left": "{{ count }} restant(s)",
+    "full": "Complet",
+    "closed": "Fermé",
+    "unavailable": "—",
+    "none_available": "Aucune date de cueillette n'est disponible pour le moment. Veuillez nous contacter.",
+    "stale": "La date choisie ne convient plus à votre panier. Veuillez choisir une autre date.",
+    "required": "Une date de cueillette est requise pour certains articles de votre panier."
+  }
+}

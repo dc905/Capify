@@ -73,6 +73,8 @@ export interface CapacityState {
   usage: Record<ISODate, Record<string, number>>;
   /** Name of the cart attribute holding the pickup date. */
   attributeKey: string;
+  /** Shop's IANA timezone (e.g. "America/Toronto"), used by the date picker. */
+  timezone?: string;
   /** When the server last rebuilt this state (ISO timestamp, informational). */
   updatedAt: string;
 }
@@ -535,6 +537,7 @@ export function parseState(value: unknown): CapacityState | null {
     rules: s.rules.filter((r) => r && typeof r.id === "string").map((r) => normalizeRule(r)),
     usage: s.usage && typeof s.usage === "object" ? s.usage : {},
     attributeKey: s.attributeKey || DEFAULT_ATTRIBUTE_KEY,
+    timezone: typeof s.timezone === "string" ? s.timezone : undefined,
     updatedAt: s.updatedAt ?? "",
   };
 }
