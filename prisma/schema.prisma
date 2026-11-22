@@ -32,3 +32,72 @@ model Session {
   refreshToken        String?
   refreshTokenExpires DateTime?
 }
+
+// ---------------------------------------------------------------------------
+// Capify models
+// SQLite has no JSON column type, so JSON values are stored as strings and
+// parsed in app/capacity/rules.server.ts.
+// ---------------------------------------------------------------------------
+
+/// A group of products sharing one production limit (e.g. "Cakes: 50/day").
+model CapacityRule {
+  id              String   @id @default(cuid())
+  shop            String
+  name            String
+  /// JSON array of product GIDs.
+  productIds      String   @default("[]")
+  /// JSON object: product GID -> product title (for display only).
+  productTitles   String   @default("{}")
+  /// JSON object: product GID -> units per item.
+  weights         String   @default("{}")
+  defaultCapacity Int
+  /// JSON object: weekday (0=Sun..6=Sat) -> capacity. 0 = closed.
+  weekdayCapacity String   @default("{}")
+  /// JSON object: "YYYY-MM-DD" -> capacity. 0 = closed.
+  dateOverrides   String   @default("{}")
+  leadDays        Int      @default(1)
+  /// "HH:MM" shop-local daily cutoff, or null.
+  cutoffTime      String?
+  horizonDays     Int      @default(60)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([shop])
+}
+
+/// Per-shop settings Capify needs to remember.
+model ShopSettings {
+  shop         String   @id
+  /// IANA timezone of the shop, e.g. "America/Toronto".
+  timezone     String   @default("UTC")
+  /// GID of the checkout validation Capify created, once activated.
+  validationId String?
+  updatedAt    DateTime @updatedAt
+}
+
+/// Capacity consumed by one order line for one rule. Built from order
+/// webhooks and kept in OUR database, so the prep sheet works for pickups
+/// far in the future (Shopify's API only exposes the last 60 days of orders
+/// without special approval).
+model Allocation {
+  id           String   @id @default(cuid())
+  shop         String
+  orderId      String
+  orderName    String
+  customerName String?
+  /// "YYYY-MM-DD" pickup date chosen by the customer.
+  pickupDate   String
+  ruleId       String
+  lineItemId   String
+  productId    String
+  productTitle String
+  variantTitle String?
+  quantity     Int
+  units        Int
+  cancelled    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([shop, orderId, lineItemId, ruleId])
+  @@index([shop, pickupDate])
+}

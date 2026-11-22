@@ -4,248 +4,188 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
-import { authenticate } from "../shopify.server";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { authenticate } from "../shopify.server";
+import { availability, formatDate } from "../capacity/engine";
+import { shopNow } from "../capacity/shop-time";
+import {
+  activateProtection,
+  buildState,
+  protectionStatus,
+  refreshShopInfo,
+  syncState,
+} from "../capacity/sync.server";
+
+const DAYS_SHOWN = 14;
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
+  const shop = session.shop;
 
-  return null;
-};
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
-  const color = ["Red", "Orange", "Yellow", "Green"][
-    Math.floor(Math.random() * 4)
-  ];
-  const response = await admin.graphql(
-    `#graphql
-      mutation populateProduct($product: ProductCreateInput!) {
-        productCreate(product: $product) {
-          product {
-            id
-            title
-            handle
-            status
-            variants(first: 10) {
-              edges {
-                node {
-                  id
-                  price
-                  barcode
-                  createdAt
-                }
-              }
-            }
-          }
-        }
-      }`,
-    {
-      variables: {
-        product: {
-          title: `${color} Snowboard`,
-        },
-      },
-    },
-  );
-  const responseJson = await response.json();
-
-  const product = responseJson.data!.productCreate!.product!;
-  const variantId = product.variants.edges[0]!.node!.id!;
-
-  const variantResponse = await admin.graphql(
-    `#graphql
-    mutation shopifyReactRouterTemplateUpdateVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-        productVariants {
-          id
-          price
-          barcode
-          createdAt
-        }
-      }
-    }`,
-    {
-      variables: {
-        productId: product.id,
-        variants: [{ id: variantId, price: "100.00" }],
-      },
-    },
-  );
-
-  const variantResponseJson = await variantResponse.json();
+  const settings = await refreshShopInfo(admin, shop);
+  const [state, protection] = await Promise.all([
+    buildState(shop),
+    protectionStatus(admin, shop).catch(() => ({ active: false, validationId: null })),
+  ]);
+  const now = shopNow(settings.timezone);
 
   return {
-    product: responseJson!.data!.productCreate!.product,
-    variant:
-      variantResponseJson!.data!.productVariantsBulkUpdate!.productVariants,
+    shop,
+    timezone: settings.timezone,
+    apiKey: process.env.SHOPIFY_API_KEY || "",
+    rules: state.rules.map((r) => ({ id: r.id, name: r.name })),
+    protectionActive: protection.active,
+    calendar: availability(state, now, [], DAYS_SHOWN).map((day) => ({
+      date: day.date,
+      label: formatDate(day.date, "en"),
+      rules: day.rules.map((r) => ({ ruleId: r.ruleId, capacity: r.capacity, used: r.used })),
+    })),
   };
 };
 
-export default function Index() {
-  const fetcher = useFetcher<typeof action>();
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { admin, session } = await authenticate.admin(request);
+  const intent = (await request.formData()).get("intent");
+  try {
+    if (intent === "activate") {
+      await activateProtection(admin, session.shop);
+      return { ok: true, message: "Checkout protection is on" };
+    }
+    if (intent === "sync") {
+      await syncState(admin, session.shop);
+      return { ok: true, message: "Capacity synced to your store" };
+    }
+    return { ok: false, message: "Unknown action" };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+};
 
+export default function Dashboard() {
+  const data = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
   const shopify = useAppBridge();
-  const isLoading =
-    ["loading", "submitting"].includes(fetcher.state) &&
-    fetcher.formMethod === "POST";
+  const busy = fetcher.state !== "idle";
 
   useEffect(() => {
-    if (fetcher.data?.product?.id) {
-      shopify.toast.show("Product created");
+    if (fetcher.data) {
+      shopify.toast.show(fetcher.data.message, { isError: !fetcher.data.ok });
     }
-  }, [fetcher.data?.product?.id, shopify]);
+  }, [fetcher.data, shopify]);
 
-  const generateProduct = () => fetcher.submit({}, { method: "POST" });
+  const storeHandle = data.shop.replace(".myshopify.com", "");
+  // Opens the theme editor on the cart page with the Capify block ready to add.
+  const themeEditorUrl = `https://admin.shopify.com/store/${storeHandle}/themes/current/editor?template=cart&addAppBlockId=${data.apiKey}/date-picker&target=newAppsSection`;
+
+  const hasRules = data.rules.length > 0;
 
   return (
-    <s-page heading="Shopify app template">
-      <s-button slot="primary-action" onClick={generateProduct}>
-        Generate a product
+    <s-page heading="Capify">
+      <s-button
+        slot="primary-action"
+        onClick={() => fetcher.submit({ intent: "sync" }, { method: "POST" })}
+        {...(busy ? { loading: true } : {})}
+      >
+        Sync now
       </s-button>
 
-      <s-section heading="Congrats on creating a new Shopify app 🎉">
-        <s-paragraph>
-          This embedded app template uses{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/tools/app-bridge"
-            target="_blank"
-          >
-            App Bridge
-          </s-link>{" "}
-          interface examples like an{" "}
-          <s-link href="/app/additional">additional page in the app nav</s-link>
-          , as well as an{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            Admin GraphQL
-          </s-link>{" "}
-          mutation demo, to provide a starting point for app development.
-        </s-paragraph>
-      </s-section>
-      <s-section heading="Get started with products">
-        <s-paragraph>
-          Generate a product with GraphQL and get the JSON output for that
-          product. Learn more about the{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/productCreate"
-            target="_blank"
-          >
-            productCreate
-          </s-link>{" "}
-          mutation in our API references.
-        </s-paragraph>
-        <s-stack direction="inline" gap="base">
-          <s-button
-            onClick={generateProduct}
-            {...(isLoading ? { loading: true } : {})}
-          >
-            Generate a product
-          </s-button>
-          {fetcher.data?.product && (
-            <s-button
-              onClick={() => {
-                shopify.intents.invoke?.("edit:shopify/Product", {
-                  value: fetcher.data?.product?.id,
-                });
-              }}
-              target="_blank"
-              variant="tertiary"
-            >
-              Edit product
-            </s-button>
-          )}
-        </s-stack>
-        {fetcher.data?.product && (
-          <s-section heading="productCreate mutation">
-            <s-stack direction="block" gap="base">
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.product, null, 2)}</code>
-                </pre>
-              </s-box>
+      <s-section heading="Set up in 3 steps">
+        <s-stack direction="block" gap="base">
+          <s-stack direction="inline" gap="base" alignItems="center">
+            <s-badge tone={hasRules ? "success" : "warning"}>
+              {hasRules ? "Done" : "To do"}
+            </s-badge>
+            <s-text>
+              1. Create a capacity rule (for example “Cakes: 50 per day”).
+            </s-text>
+            <s-link href="/app/rules/new">Create a rule</s-link>
+          </s-stack>
 
-              <s-heading>productVariantsBulkUpdate mutation</s-heading>
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
+          <s-stack direction="inline" gap="base" alignItems="center">
+            <s-badge tone={data.protectionActive ? "success" : "warning"}>
+              {data.protectionActive ? "On" : "Off"}
+            </s-badge>
+            <s-text>
+              2. Turn on checkout protection so over-capacity orders are blocked.
+            </s-text>
+            {!data.protectionActive && (
+              <s-button
+                variant="primary"
+                disabled={!hasRules}
+                onClick={() => fetcher.submit({ intent: "activate" }, { method: "POST" })}
+                {...(busy ? { loading: true } : {})}
               >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.variant, null, 2)}</code>
-                </pre>
-              </s-box>
-            </s-stack>
-          </s-section>
+                Turn on
+              </s-button>
+            )}
+          </s-stack>
+
+          <s-stack direction="inline" gap="base" alignItems="center">
+            <s-badge tone="info">Theme</s-badge>
+            <s-text>
+              3. Add the “Pickup date” block to your cart page so customers can pick a date.
+            </s-text>
+            <s-link href={themeEditorUrl} target="_blank">
+              Open theme editor
+            </s-link>
+          </s-stack>
+        </s-stack>
+      </s-section>
+
+      <s-section heading={`Next ${DAYS_SHOWN} days`}>
+        {hasRules ? (
+          <s-table>
+            <s-table-header-row>
+              <s-table-header>Pickup date</s-table-header>
+              {data.rules.map((rule) => (
+                <s-table-header key={rule.id}>{rule.name}</s-table-header>
+              ))}
+            </s-table-header-row>
+            <s-table-body>
+              {data.calendar.map((day) => (
+                <s-table-row key={day.date}>
+                  <s-table-cell>
+                    <s-link href={`/app/prep?date=${day.date}`}>{day.label}</s-link>
+                  </s-table-cell>
+                  {day.rules.map((r) => (
+                    <s-table-cell key={r.ruleId}>
+                      <CapacityCell used={r.used} capacity={r.capacity} />
+                    </s-table-cell>
+                  ))}
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
+        ) : (
+          <s-paragraph>
+            No capacity rules yet. Create one to see your upcoming capacity here.
+          </s-paragraph>
         )}
       </s-section>
 
-      <s-section slot="aside" heading="App template specs">
+      <s-section slot="aside" heading="How Capify works">
         <s-paragraph>
-          <s-text>Framework: </s-text>
-          <s-link href="https://reactrouter.com/" target="_blank">
-            React Router
-          </s-link>
+          Capify counts <s-text type="strong">items</s-text>, not orders. If you can
+          bake 50 cakes on Saturday, the 51st cake is blocked at checkout, no
+          matter how the orders are split.
         </s-paragraph>
-        <s-paragraph>
-          <s-text>Interface: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/app-home/using-polaris-components"
-            target="_blank"
-          >
-            Polaris web components
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>API: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            GraphQL
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Database: </s-text>
-          <s-link href="https://www.prisma.io/" target="_blank">
-            Prisma
-          </s-link>
-        </s-paragraph>
-      </s-section>
-
-      <s-section slot="aside" heading="Next steps">
-        <s-unordered-list>
-          <s-list-item>
-            Build an{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/getting-started/build-app-example"
-              target="_blank"
-            >
-              example app
-            </s-link>
-          </s-list-item>
-          <s-list-item>
-            Explore Shopify&apos;s API with{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/tools/graphiql-admin-api"
-              target="_blank"
-            >
-              GraphiQL
-            </s-link>
-          </s-list-item>
-        </s-unordered-list>
+        <s-paragraph>Shop timezone: {data.timezone}</s-paragraph>
       </s-section>
     </s-page>
+  );
+}
+
+function CapacityCell({ used, capacity }: { used: number; capacity: number }) {
+  if (capacity === 0) return <s-badge>Closed</s-badge>;
+  const ratio = used / capacity;
+  const tone = ratio >= 1 ? "critical" : ratio >= 0.8 ? "warning" : "success";
+  return (
+    <s-badge tone={tone}>
+      {used} / {capacity}
+    </s-badge>
   );
 }
 
