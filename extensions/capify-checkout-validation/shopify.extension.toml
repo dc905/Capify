@@ -2,7 +2,8 @@
 # Runs inside Shopify's checkout on every cart. It reads the capacity state
 # the app saved on this validation's metafield and blocks carts that would go
 # over capacity, are missing a pickup date, or pick a closed/too-soon date.
-api_version = "2026-10"
+# Matches the committed schema.graphql (refresh both with `shopify app function schema`).
+api_version = "2026-07"
 
 [[extensions]]
 name = "t:name"
