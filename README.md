@@ -95,13 +95,14 @@ extensions/
 prisma/                        Database schema + migrations
 scripts/build-engine.mjs       Bundles the engine for the storefront
 tests/                         Storefront date picker test
-docs/                          Setup guide, how-it-works study guide, demo script
+docs/                          Setup guide and architecture walkthrough
 ```
 
 ## Getting started
 
 See **[docs/SETUP.md](docs/SETUP.md)** for step-by-step instructions (Partner
-account, development store, first run).
+account, development store, first run), and
+**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for how everything fits together.
 
 ```shell
 npm install
