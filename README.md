@@ -129,8 +129,3 @@ shopify app dev       # run the app on your development store
 Shopify app template (React Router 7) · Polaris web components · App Bridge ·
 Prisma (SQLite in development) · Shopify Functions (JavaScript → WebAssembly) ·
 Theme app extensions · Vitest
-
----
-
-Built by Diego Chidiac (Concordia Software Engineering), with Claude as a
-coding partner.
