@@ -100,9 +100,7 @@ docs/                          Setup guide and architecture walkthrough
 
 ## Getting started
 
-See **[docs/SETUP.md](docs/SETUP.md)** for step-by-step instructions (Partner
-account, development store, first run), and
-**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for how everything fits together.
+See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for how everything fits together.
 
 ```shell
 npm install
