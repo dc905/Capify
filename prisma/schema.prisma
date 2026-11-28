@@ -2,7 +2,10 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
+  // Runs the query engine as a separate program. Needed on Windows ARM64,
+  // where Node is ARM-native but Prisma only ships an x64 query engine library.
+  engineType = "binary"
 }
 
 // Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
