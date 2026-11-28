@@ -85,6 +85,13 @@ describe("storefront date picker", () => {
     expect(document.querySelector("[data-capify-picker]").hidden).toBe(true);
   });
 
+  it("stays hidden when the cart is empty", async () => {
+    setup({ cartItems: [] });
+    await flush();
+    await flush();
+    expect(document.querySelector("[data-capify-picker]").hidden).toBe(true);
+  });
+
   it("shows dates with remaining capacity for this cart", async () => {
     const tomorrow = montrealDate(1);
     setup({ cartItems: [{ product_id: 1, quantity: 3 }], usage: { [tomorrow]: { cakes: 8 } } });

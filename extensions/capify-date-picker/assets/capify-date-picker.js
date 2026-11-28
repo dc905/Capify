@@ -51,6 +51,25 @@
     });
   }
 
+  /** Short label for a date button: "Sat, Nov 28" / "sam. 28 nov." */
+  function shortDate(date, lang) {
+    try {
+      return new Date(date + "T00:00:00Z").toLocaleDateString(lang === "fr" ? "fr-CA" : "en-CA", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      });
+    } catch (e) {
+      return date;
+    }
+  }
+
+  /** True inside the theme editor, where merchants place and style the block. */
+  function inThemeEditor() {
+    return !!(window.Shopify && window.Shopify.designMode);
+  }
+
   function currentProductQuantity() {
     var input = document.querySelector('form[action*="/cart/add"] [name="quantity"]');
     var n = input ? parseInt(input.value, 10) : 1;
@@ -104,6 +123,13 @@
     var self = this;
     var E = self.engine;
     var lines = self.linesFrom(cart);
+
+    // Empty cart: nothing to pick a date for. (In the theme editor we still
+    // show it, so the merchant can see where the block sits.)
+    if (lines.length === 0 && !inThemeEditor()) {
+      self.root.hidden = true;
+      return;
+    }
     var now = E.shopNow(self.state.timezone || "UTC");
     var days = E.availability(self.state, now, lines, self.days);
 
@@ -130,7 +156,8 @@
 
       var label = document.createElement("span");
       label.className = "capify-day__date";
-      label.textContent = E.formatDate(day.date, self.lang);
+      label.textContent = shortDate(day.date, self.lang);
+      btn.setAttribute("aria-label", E.formatDate(day.date, self.lang) + ", " + self.describe(day));
 
       var info = document.createElement("span");
       info.className = "capify-day__info";
@@ -157,6 +184,8 @@
   /** Text under each date: "8 left", "Full", "Closed". */
   Picker.prototype.describe = function (day) {
     if (day.reason === "CLOSED") return t(this.root, "closed");
+    // Theme editor preview with an empty cart: no cart to check against.
+    if (day.rules.every(function (r) { return r.capacity === 0; })) return t(this.root, "closed");
     if (day.reason === "OVER_CAPACITY") return t(this.root, "full");
     if (!day.available) return t(this.root, "unavailable");
     var remaining = Math.min.apply(null, day.rules.map(function (r) { return r.remaining; }));
