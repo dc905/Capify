@@ -1,7 +1,11 @@
 # Capify app configuration.
-# `shopify app config link` fills in client_id / name / URLs for YOUR app
-# in your Partner account. Keep the scopes and webhooks below.
-client_id = ""
+# Keep the scopes and webhooks below. If `shopify app config link` ever
+# rewrites this file, restore them from git.
+client_id = "6dd1ea3da45c30a2603a2101bd6daf0c"
+name = "Capify"
+# `shopify app dev` replaces this with your tunnel URL while developing.
+application_url = "https://shopify.dev/apps/default-app-home"
+embedded = true
 
 [access_scopes]
 # read_products   -> product picker titles in the admin
@@ -33,3 +37,6 @@ api_version = "2026-10"
   [[webhooks.subscriptions]]
   uri = "/webhooks/compliance"
   compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+
+[auth]
+redirect_urls = [ "https://shopify.dev/apps/default-app-home/api/auth" ]
